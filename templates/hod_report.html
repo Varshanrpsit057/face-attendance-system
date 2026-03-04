@@ -1,0 +1,579 @@
+{% extends "base.html" %}
+{% block title %}HOD Analytics — FaceCampusGo{% endblock %}
+{% block page_title %}<i class="fas fa-chart-bar"></i> HOD Analytics{% endblock %}
+
+{% block content %}
+
+<!-- STAT CARDS -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-left"><div class="stat-val" id="hTotal">—</div><div class="stat-lbl">Total Students</div></div>
+    <div class="stat-icon" style="--ic:#2E75B6"><i class="fas fa-users"></i></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-left"><div class="stat-val green" id="hGood">—</div><div class="stat-lbl">≥75% Good</div></div>
+    <div class="stat-icon" style="--ic:#27ae60"><i class="fas fa-thumbs-up"></i></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-left"><div class="stat-val yellow" id="hCaution">—</div><div class="stat-lbl">60–75% Caution</div></div>
+    <div class="stat-icon" style="--ic:#f39c12"><i class="fas fa-triangle-exclamation"></i></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-left"><div class="stat-val red" id="hCritical">—</div><div class="stat-lbl">Below 60% Critical</div></div>
+    <div class="stat-icon" style="--ic:#e74c3c"><i class="fas fa-skull-crossbones"></i></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-left"><div class="stat-val accent" id="hDays">—</div><div class="stat-lbl">Days Recorded</div></div>
+    <div class="stat-icon" style="--ic:#9b59b6"><i class="fas fa-calendar-days"></i></div>
+  </div>
+</div>
+
+<!-- HOD ACTION BAR -->
+<div class="card mb16">
+  <div class="card-bd" style="padding:16px">
+    <div class="hod-bar">
+      <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+        <div>
+          <label class="field-label"><i class="fas fa-calendar"></i> Select Date</label>
+          <input type="date" id="dateSelect" class="field-inp" style="width:180px" onchange="loadDateReport()">
+        </div>
+        <div>
+          <label class="field-label"><i class="fas fa-user-tie"></i> HOD Phone</label>
+          <input type="tel" id="hodPhone" class="field-inp" placeholder="9876543210" style="width:180px">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-primary" onclick="refresh()"><i class="fas fa-sync"></i> Refresh</button>
+        <button class="btn btn-success" onclick="genExcel()"><i class="fas fa-file-excel"></i> Generate Excel</button>
+        <a href="/api/download/attendance" class="btn btn-ghost"><i class="fas fa-download"></i> Download</a>
+        <button class="btn btn-wa" onclick="sendHOD()"><i class="fab fa-whatsapp"></i> Send to HOD</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- VISUALISATION ROW 1: Risk + Accuracy -->
+<div class="chart-grid-3 mb16">
+
+  <!-- Student Risk Distribution (Donut) -->
+  <div class="card">
+    <div class="card-hd"><div class="card-title"><i class="fas fa-chart-pie"></i> Student Risk Distribution</div></div>
+    <div class="card-bd" style="padding:10px"><canvas id="riskChart" height="220"></canvas></div>
+  </div>
+
+  <!-- FR Accuracy per student (Bar) -->
+  <div class="card" style="grid-column:span 2">
+    <div class="card-hd">
+      <div class="card-title"><i class="fas fa-bullseye"></i> Face Recognition Accuracy per Student</div>
+      <small style="color:var(--muted)">Based on today's session</small>
+    </div>
+    <div class="card-bd" style="padding:10px"><canvas id="accChart" height="220"></canvas></div>
+  </div>
+
+</div>
+
+<!-- VISUALISATION ROW 2: Attendance + Unknown -->
+<div class="chart-grid-2 mb16">
+
+  <!-- Period-wise Attendance -->
+  <div class="card">
+    <div class="card-hd">
+      <div class="card-title"><i class="fas fa-chart-bar"></i> Period-wise Attendance</div>
+      <div id="periodDateLabel" style="font-size:.8rem;color:var(--muted)"></div>
+    </div>
+    <div class="card-bd" style="padding:10px"><canvas id="periodChart" height="240"></canvas></div>
+  </div>
+
+  <!-- Unknown Person Log -->
+  <div class="card">
+    <div class="card-hd">
+      <div class="card-title"><i class="fas fa-user-secret"></i> Unknown Person Log</div>
+      <button class="btn btn-sm btn-ghost" onclick="loadUnknowns()"><i class="fas fa-sync"></i></button>
+    </div>
+    <div class="card-bd" style="padding:10px">
+      <div class="unknown-grid" id="unknownGrid">
+        <div class="tbl-empty" style="padding:40px;text-align:center">
+          <i class="fas fa-user-secret" style="font-size:2rem;opacity:.3"></i>
+          <p style="margin-top:8px">No unknown captures yet</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- DAY+PERIOD REPORT TABLE -->
+<div class="card mb16">
+  <div class="card-hd">
+    <div class="card-title"><i class="fas fa-table"></i> Day & Period Attendance Grid</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input class="field-inp" id="gridSrch" placeholder="🔍 Search student…" style="width:180px" oninput="filterGrid()">
+      <select class="field-sel" id="gridFilter" onchange="filterGrid()">
+        <option value="all">All</option>
+        <option value="good">Good ≥75%</option>
+        <option value="caution">Caution 60-75%</option>
+        <option value="critical">Critical &lt;60%</option>
+      </select>
+    </div>
+  </div>
+  <div class="card-bd" style="padding:0">
+    <div class="tbl-scroll">
+      <table class="data-tbl" id="gridTbl">
+        <thead id="gridHead"><tr><th>Student</th><th>Roll</th></tr></thead>
+        <tbody id="gridBody"><tr><td colspan="20" class="tbl-empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- DETAILED STUDENT TABLE -->
+<div class="card mb16">
+  <div class="card-hd">
+    <div class="card-title"><i class="fas fa-user-graduate"></i> Student Attendance Summary</div>
+    <small style="color:var(--muted)">Click a student name to view full period-wise details</small>
+  </div>
+  <div class="card-bd" style="padding:0">
+    <div class="tbl-scroll">
+      <table class="data-tbl">
+        <thead><tr>
+          <th>Name</th><th>Roll</th><th>Class</th><th>Dept</th>
+          <th>Total Periods</th><th>Present</th><th>Absent</th>
+          <th>Attendance %</th><th>Risk</th><th>WhatsApp</th>
+        </tr></thead>
+        <tbody id="hodBody"><tr><td colspan="10" class="tbl-empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- CRITICAL PANEL -->
+<div class="card" style="border:1px solid rgba(231,76,60,.3)">
+  <div class="card-hd" style="background:rgba(231,76,60,.1)">
+    <div class="card-title" style="color:#e74c3c"><i class="fas fa-triangle-exclamation"></i> Critical — Below 60%</div>
+    <button class="btn btn-sm" style="background:#e74c3c;color:#fff" onclick="notifyCritical()">
+      <i class="fab fa-whatsapp"></i> Notify All Critical
+    </button>
+  </div>
+  <div class="card-bd" id="critPanel"><p class="tbl-empty">Loading…</p></div>
+</div>
+
+<!-- STUDENT DETAIL MODAL -->
+<div class="modal-backdrop" id="studentModal" style="display:none">
+  <div class="modal-box modal-xl">
+    <div class="modal-hd">
+      <div>
+        <h3 id="sdName" style="font-size:1.2rem"></h3>
+        <p id="sdMeta" style="color:var(--muted);font-size:.83rem;margin-top:3px"></p>
+      </div>
+      <button class="modal-close" onclick="closeStudentModal()"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="modal-bd" style="max-height:70vh;overflow-y:auto">
+
+      <!-- Summary pills -->
+      <div class="sd-pills" id="sdPills"></div>
+
+      <!-- Period grid by day -->
+      <div class="sd-period-grid" id="sdPeriodGrid">
+        <div class="tbl-empty">Loading…</div>
+      </div>
+
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-wa" id="sdWaBtn"><i class="fab fa-whatsapp"></i> Notify Parent</button>
+      <button class="btn btn-ghost" onclick="closeStudentModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let reportData  = [];
+let dateReportData = [];
+let allDates    = [];
+let riskChart, accChart, periodChart;
+
+// ── Init ──────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('dateSelect').value = today;
+  refresh();
+  loadUnknowns();
+  loadRecStats();
+});
+
+async function refresh() {
+  const r = await fetch('/api/hod/report');
+  const d = await r.json();
+  reportData = d.students||[];
+  allDates   = d.dates||[];
+  updateStats(reportData, allDates);
+  renderHodTable(reportData);
+  buildRiskChart(reportData);
+  buildCritical(reportData);
+  await loadDateReport();
+}
+
+function updateStats(students, dates) {
+  document.getElementById('hTotal').textContent    = students.length;
+  document.getElementById('hGood').textContent     = students.filter(s=>s.Percentage>=75).length;
+  document.getElementById('hCaution').textContent  = students.filter(s=>s.Percentage>=60&&s.Percentage<75).length;
+  document.getElementById('hCritical').textContent = students.filter(s=>s.Percentage<60).length;
+  document.getElementById('hDays').textContent     = dates.length;
+  buildGridHeaders(dates);
+}
+
+// ── Date report ───────────────────────────────────────────────────────────
+async function loadDateReport() {
+  const d = document.getElementById('dateSelect').value;
+  if (!d) return;
+  const r = await fetch(`/api/attendance_by_date?date=${d}`);
+  dateReportData = await r.json();
+  buildPeriodChart(dateReportData, d);
+  renderGridBody(dateReportData, d);
+  document.getElementById('periodDateLabel').textContent = new Date(d+'T00:00:00').toLocaleDateString([],{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+}
+
+// ── Grid (period-wise table) ───────────────────────────────────────────────
+function buildGridHeaders(dates) {
+  const head = document.getElementById('gridHead');
+  const periods = {1:'P1',2:'P2',3:'P3',4:'P4',5:'P5',6:'P6',7:'P7',8:'P8'};
+  const d = document.getElementById('dateSelect').value || (dates.length ? dates[dates.length-1] : '');
+  head.innerHTML = `<tr>
+    <th>Student</th><th>Roll</th>
+    ${[1,2,3,4,5,6,7,8].map(p=>`<th title="${p==='1'?'9:00':'—'}">${periods[p]}</th>`).join('')}
+    <th>%</th>
+  </tr>`;
+}
+
+function renderGridBody(rows, dateStr) {
+  const body = document.getElementById('gridBody');
+  if (!rows.length) { body.innerHTML='<tr><td colspan="12" class="tbl-empty">No data for this date</td></tr>'; return; }
+  body.innerHTML = rows.map(r=>{
+    const periods = r.Periods||{};
+    const pCells = [1,2,3,4,5,6,7,8].map(p=>{
+      const v = periods[p]||'—';
+      const cls = v==='P'?'cell-p':v==='A'?'cell-a':'cell-n';
+      return `<td class="${cls}">${v}</td>`;
+    }).join('');
+    const pp = r.PresentPeriods||0;
+    const total = r.TotalMarked||0;
+    const pct = total>0?Math.round(pp/total*100):0;
+    const pcol = pct>=75?'#27ae60':pct>=60?'#f39c12':'#e74c3c';
+    return `<tr>
+      <td><strong class="clickable-name" onclick="openStudentModal('${r.Name}')">${r.Name}</strong></td>
+      <td><code>${r.RollNumber||'—'}</code></td>
+      ${pCells}
+      <td style="color:${pcol};font-weight:700">${total>0?pct+'%':'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+let gridFilteredData = [];
+function filterGrid() {
+  const q  = document.getElementById('gridSrch').value.toLowerCase();
+  const fl = document.getElementById('gridFilter').value;
+  const src = dateReportData.length ? dateReportData : [];
+  const filtered = src.filter(r=>{
+    const mq = !q||r.Name.toLowerCase().includes(q);
+    let pct = r.TotalMarked>0?Math.round(r.PresentPeriods/r.TotalMarked*100):0;
+    let mf = true;
+    if(fl==='good') mf=pct>=75;
+    else if(fl==='caution') mf=pct>=60&&pct<75;
+    else if(fl==='critical') mf=pct<60;
+    return mq&&mf;
+  });
+  renderGridBody(filtered, document.getElementById('dateSelect').value);
+}
+
+// ── HOD Summary table ─────────────────────────────────────────────────────
+function renderHodTable(data) {
+  const body = document.getElementById('hodBody');
+  if (!data.length) { body.innerHTML='<tr><td colspan="10" class="tbl-empty">No data</td></tr>'; return; }
+  body.innerHTML = data.map(s=>{
+    const p   = s.Percentage;
+    const col = p>=75?'#27ae60':p>=60?'#f39c12':'#e74c3c';
+    const risk= p>=75?'✅ Good':p>=60?'⚠️ Caution':'🚨 Critical';
+    const bc  = p>=75?'badge-p':p>=60?'badge-w':'badge-a';
+    return `<tr>
+      <td><strong class="clickable-name" onclick="openStudentModal('${s.Name}')">${s.Name}</strong></td>
+      <td><code>${s.RollNumber||'—'}</code></td>
+      <td>${s.Class||'—'}</td>
+      <td>${s.Department||'—'}</td>
+      <td>${s.TotalPeriods}</td>
+      <td style="color:#27ae60;font-weight:700">${s.Present}</td>
+      <td style="color:#e74c3c;font-weight:700">${s.Absent}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="pct-track"><div class="pct-fill" style="width:${p}%;background:${col}"></div></div>
+          <span style="color:${col};font-weight:700;width:42px">${p}%</span>
+        </div>
+      </td>
+      <td><span class="badge ${bc}">${risk}</span></td>
+      <td>
+        <button class="btn btn-xs btn-wa" onclick="notifyStudent('${s.Name}')">
+          <i class="fab fa-whatsapp"></i>
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Student detail modal ──────────────────────────────────────────────────
+async function openStudentModal(name) {
+  document.getElementById('studentModal').style.display='flex';
+  document.getElementById('sdName').textContent = name;
+  document.getElementById('sdMeta').textContent = 'Loading…';
+  document.getElementById('sdPeriodGrid').innerHTML='<div class="tbl-empty">Loading…</div>';
+
+  const r = await fetch(`/api/students/${encodeURIComponent(name)}/attendance`);
+  const d = await r.json();
+  const s = d.student||{};
+  const periods = {1:'09:00-10:00',2:'10:00-11:00',3:'11:00-12:00',4:'12:00-13:00',
+                   5:'13:00-14:00',6:'14:00-15:00',7:'15:00-16:00',8:'16:00-17:00'};
+
+  document.getElementById('sdMeta').textContent =
+    `Roll: ${s.RollNumber||'—'} · Class: ${s.Class||'—'} · Dept: ${s.Department||'—'}`;
+
+  // Summary pills
+  let totalP=0, totalA=0, totalPeriods=0;
+  for(const [dt, perData] of Object.entries(d.history||{})){
+    for(const [p,v] of Object.entries(perData)){
+      if(v==='P'){totalP++;totalPeriods++;}
+      else if(v==='A'){totalA++;totalPeriods++;}
+    }
+  }
+  const pct = totalPeriods>0?Math.round(totalP/totalPeriods*100):0;
+  const riskCol = pct>=75?'#27ae60':pct>=60?'#f39c12':'#e74c3c';
+  document.getElementById('sdPills').innerHTML=`
+    <div class="sd-pill" style="background:rgba(39,174,96,.12);color:#27ae60">${totalP} Periods Present</div>
+    <div class="sd-pill" style="background:rgba(231,76,60,.12);color:#e74c3c">${totalA} Periods Absent</div>
+    <div class="sd-pill" style="background:${riskCol}20;color:${riskCol};font-weight:800">${pct}% Overall</div>
+    <div class="sd-pill" style="background:var(--bg3);color:var(--muted)">${Object.keys(d.history||{}).length} Days</div>`;
+
+  // WhatsApp button
+  const phone = s.ParentPhone||s.PhoneNumber||'';
+  const sdWa = document.getElementById('sdWaBtn');
+  if(phone){
+    sdWa.onclick = () => {
+      const msg = `📊 FaceCampusGo Report\n${name} (${s.RollNumber})\nOverall Attendance: ${pct}%\nPresent: ${totalP} / ${totalPeriods} periods`;
+      const link = `https://wa.me/${phone.replace(/\D/g,'')}?text=${encodeURIComponent(msg)}`;
+      window.open(link,'_blank');
+    };
+    sdWa.style.display='flex';
+  } else {
+    sdWa.style.display='none';
+  }
+
+  // Period grid per day
+  const hist = d.history||{};
+  const dates = Object.keys(hist).sort();
+  if(!dates.length){
+    document.getElementById('sdPeriodGrid').innerHTML='<div class="tbl-empty">No attendance recorded yet</div>';
+    return;
+  }
+
+  let html = '<div class="sd-table-wrap"><table class="data-tbl">';
+  html += '<thead><tr><th>Date / Day</th>';
+  for(let p=1;p<=8;p++) html+=`<th>P${p}<br><small style="font-weight:400;color:var(--muted)">${periods[p]}</small></th>`;
+  html+='<th>Present</th><th>%</th></tr></thead><tbody>';
+
+  for(const dt of dates){
+    const perData = hist[dt];
+    const dayStr  = new Date(dt+'T00:00:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+    let dp=0, da=0;
+    html+=`<tr><td><strong>${dt}</strong><br><small style="color:var(--muted)">${dayStr}</small></td>`;
+    for(let p=1;p<=8;p++){
+      const v=perData[p]||'—';
+      if(v==='P') dp++;
+      else if(v==='A') da++;
+      const cls=v==='P'?'cell-p':v==='A'?'cell-a':'cell-n';
+      html+=`<td class="${cls}">${v}</td>`;
+    }
+    const dayTotal=dp+da;
+    const dayPct=dayTotal>0?Math.round(dp/dayTotal*100):0;
+    const dc=dayPct>=75?'#27ae60':dayPct>=60?'#f39c12':'#e74c3c';
+    html+=`<td style="color:#27ae60;font-weight:700">${dp}/8</td>`;
+    html+=`<td style="color:${dc};font-weight:700">${dayTotal>0?dayPct+'%':'—'}</td></tr>`;
+  }
+  html+='</tbody></table></div>';
+  document.getElementById('sdPeriodGrid').innerHTML=html;
+}
+
+function closeStudentModal() {
+  document.getElementById('studentModal').style.display='none';
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────
+function buildRiskChart(students) {
+  const ctx = document.getElementById('riskChart').getContext('2d');
+  if(riskChart) riskChart.destroy();
+  const good    = students.filter(s=>s.Percentage>=75).length;
+  const caution = students.filter(s=>s.Percentage>=60&&s.Percentage<75).length;
+  const critical= students.filter(s=>s.Percentage<60).length;
+  riskChart = new Chart(ctx,{
+    type:'doughnut',
+    data:{labels:['Good (≥75%)','Caution (60-75%)','Critical (<60%)'],
+      datasets:[{data:[good,caution,critical],
+        backgroundColor:['rgba(39,174,96,0.85)','rgba(243,156,18,0.85)','rgba(231,76,60,0.85)'],
+        borderColor:['#27ae60','#f39c12','#e74c3c'],borderWidth:2}]},
+    options:{responsive:true,cutout:'65%',
+      plugins:{legend:{position:'bottom',labels:{color:'#aaa',padding:14,font:{size:12}}},
+        tooltip:{callbacks:{label:c=>`${c.label}: ${c.parsed} students`}}}}
+  });
+}
+
+async function loadRecStats() {
+  const r  = await fetch('/api/recognition_stats');
+  const d  = await r.json();
+  const ctx = document.getElementById('accChart').getContext('2d');
+  if(accChart) accChart.destroy();
+  if(!d.length){ ctx.canvas.parentElement.innerHTML='<div class="tbl-empty" style="padding:40px">No recognition data from today\'s session</div>'; return; }
+  const labels = d.map(x=>x.name.split(' ')[0]);
+  const accs   = d.map(x=>x.accuracy);
+  const confs  = d.map(x=>x.avg_confidence);
+  accChart = new Chart(ctx,{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Accuracy %',data:accs,backgroundColor:accs.map(a=>a>=80?'rgba(39,174,96,.8)':a>=60?'rgba(243,156,18,.8)':'rgba(231,76,60,.8)'),borderRadius:6},
+      {label:'Avg Confidence %',data:confs,backgroundColor:'rgba(76,158,248,.5)',borderRadius:6,type:'line',tension:0.4,fill:false,borderColor:'#4c9ef8',pointRadius:4}
+    ]},
+    options:{responsive:true,scales:{
+      y:{beginAtZero:true,max:100,ticks:{color:'#aaa',callback:v=>v+'%'},grid:{color:'rgba(255,255,255,0.05)'}},
+      x:{ticks:{color:'#aaa'},grid:{display:false}}},
+      plugins:{legend:{labels:{color:'#aaa'}}}}
+  });
+}
+
+function buildPeriodChart(rows, dateStr) {
+  const ctx = document.getElementById('periodChart').getContext('2d');
+  if(periodChart) periodChart.destroy();
+  const pLabels = ['P1\n9-10','P2\n10-11','P3\n11-12','P4\n12-13','P5\n13-14','P6\n14-15','P7\n15-16','P8\n16-17'];
+  const pPresent= [0,0,0,0,0,0,0,0];
+  const pAbsent = [0,0,0,0,0,0,0,0];
+  rows.forEach(r=>{
+    for(let p=1;p<=8;p++){
+      const v=(r.Periods||{})[p];
+      if(v==='P') pPresent[p-1]++;
+      else if(v==='A') pAbsent[p-1]++;
+    }
+  });
+  periodChart = new Chart(ctx,{
+    type:'bar',
+    data:{labels:pLabels,datasets:[
+      {label:'Present',data:pPresent,backgroundColor:'rgba(39,174,96,.8)',borderRadius:6},
+      {label:'Absent', data:pAbsent, backgroundColor:'rgba(231,76,60,.8)',borderRadius:6}
+    ]},
+    options:{responsive:true,scales:{
+      x:{stacked:false,ticks:{color:'#aaa'},grid:{display:false}},
+      y:{beginAtZero:true,ticks:{color:'#aaa',stepSize:1},grid:{color:'rgba(255,255,255,.05)'}}},
+      plugins:{legend:{labels:{color:'#aaa'}}}}
+  });
+}
+
+// ── Unknown persons ───────────────────────────────────────────────────────
+async function loadUnknowns() {
+  const r = await fetch('/api/unknown_captures');
+  const d = await r.json();
+  const el = document.getElementById('unknownGrid');
+  if(!d.length){
+    el.innerHTML='<div class="tbl-empty" style="padding:40px;text-align:center"><i class="fas fa-user-secret" style="font-size:2rem;opacity:.3"></i><p style="margin-top:8px">No unknown captures yet</p></div>';
+    return;
+  }
+  el.innerHTML='<div class="unknown-photo-grid">' + d.slice().reverse().map(u=>`
+    <div class="unknown-card">
+      <img src="/api/unknown_image/${encodeURIComponent(u.path)}" class="unknown-img"
+           onerror="this.parentElement.style.display='none'" alt="Unknown">
+      <div class="unknown-info">
+        <span><i class="fas fa-clock"></i> ${u.time}</span>
+        <span style="color:#f39c12">${u.confidence}% conf</span>
+      </div>
+    </div>`).join('') + '</div>';
+}
+
+// ── Critical panel ────────────────────────────────────────────────────────
+function buildCritical(students) {
+  const el   = document.getElementById('critPanel');
+  const crit = students.filter(s=>s.Percentage<60);
+  if(!crit.length){el.innerHTML='<p style="color:var(--muted);padding:20px;text-align:center">✅ No students below 60%</p>';return;}
+  el.innerHTML=`<div class="crit-grid">`+crit.map(s=>`
+    <div class="crit-card">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+        <div class="crit-avatar">${s.Name.charAt(0)}</div>
+        <div>
+          <div class="clickable-name" style="font-weight:700" onclick="openStudentModal('${s.Name}')">${s.Name}</div>
+          <div style="font-size:.76rem;color:var(--muted)">${s.RollNumber||''} · ${s.Class||''}</div>
+        </div>
+        <div style="margin-left:auto;font-size:1.6rem;font-weight:800;color:#e74c3c">${s.Percentage}%</div>
+      </div>
+      <div class="pct-track"><div class="pct-fill" style="width:${s.Percentage}%;background:#e74c3c"></div></div>
+      <div style="display:flex;gap:16px;margin-top:8px;font-size:.78rem;color:var(--muted)">
+        <span>Present: <strong style="color:#27ae60">${s.Present}</strong></span>
+        <span>Absent: <strong style="color:#e74c3c">${s.Absent}</strong></span>
+        <span>Total: ${s.TotalPeriods}</span>
+      </div>
+    </div>`).join('')+`</div>`;
+}
+
+// ── WhatsApp ──────────────────────────────────────────────────────────────
+async function sendHOD() {
+  const phone = document.getElementById('hodPhone').value.trim();
+  if(!phone){toast('Enter HOD phone number','error');return;}
+  const r = await fetch('/api/whatsapp/hod',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hod_phone:phone})});
+  const d = await r.json();
+  if(d.link) openWa(phone,d.msg,d.link);
+}
+
+async function notifyStudent(name) {
+  const r = await fetch('/api/whatsapp/absent',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d = await r.json();
+  const ok = d.results?.find(x=>x.name===name&&x.link);
+  if(ok) openWa(ok.phone,ok.msg,ok.link);
+  else toast('No phone for '+name,'error');
+}
+
+async function notifyCritical() {
+  const r = await fetch('/api/whatsapp/absent',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d = await r.json();
+  const links = d.results?.filter(x=>x.link);
+  if(links?.length) openWa(links[0].phone,links[0].msg,links[0].link);
+  toast(`${links?.length||0} WhatsApp links ready`,'info');
+}
+
+async function genExcel() {
+  const r = await fetch('/api/hod/generate_excel',{method:'POST'});
+  const d = await r.json();
+  if(d.success){toast('Excel generated: '+d.sheet,'success');setTimeout(()=>window.location='/api/download/attendance',500);}
+}
+</script>
+
+<style>
+.chart-grid-3 { display:grid; grid-template-columns:1fr 2fr; gap:16px; }
+.chart-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.sd-pills { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px; }
+.sd-pill { padding:6px 16px; border-radius:20px; font-size:.82rem; font-weight:600; }
+.sd-table-wrap { overflow-x:auto; }
+.cell-p { background:rgba(39,174,96,.15); color:#27ae60; font-weight:700; text-align:center; }
+.cell-a { background:rgba(231,76,60,.15); color:#e74c3c; font-weight:700; text-align:center; }
+.cell-n { color:var(--muted); text-align:center; }
+.pct-track { flex:1; background:var(--bg3); height:8px; border-radius:4px; overflow:hidden; }
+.pct-fill  { height:100%; border-radius:4px; transition:width .4s; }
+.crit-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; padding:16px; }
+.crit-card { background:rgba(231,76,60,.06); border:1px solid rgba(231,76,60,.2); border-radius:var(--r); padding:16px; }
+.crit-avatar { width:44px;height:44px;border-radius:50%;background:rgba(231,76,60,.2);color:#e74c3c;
+               display:grid;place-items:center;font-size:1.3rem;font-weight:700;flex-shrink:0; }
+.unknown-photo-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px; }
+.unknown-card { border-radius:8px; overflow:hidden; background:var(--bg3); border:1px solid var(--border); }
+.unknown-img  { width:100%; aspect-ratio:1; object-fit:cover; display:block; }
+.unknown-info { padding:6px 8px; display:flex; flex-direction:column; gap:2px; font-size:.7rem; color:var(--muted); }
+.unknown-grid { max-height:320px; overflow-y:auto; }
+.hod-bar { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.clickable-name { cursor:pointer; color:var(--accent); text-decoration:underline; text-decoration-style:dotted; }
+.clickable-name:hover { opacity:.8; }
+.badge-w { background:rgba(243,156,18,.15);color:#f39c12;border:1px solid rgba(243,156,18,.3); }
+.modal-xl { max-width:900px; width:95vw; }
+.sd-period-grid { overflow-x:auto; }
+@media(max-width:900px) { .chart-grid-3,.chart-grid-2 { grid-template-columns:1fr; } }
+</style>
+{% endblock %}

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}FaceCampusGo{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><i class="fas fa-graduation-cap"></i></div>
+    <div class="brand-text">
+      <span class="brand-name">FaceCampus<em>Go</em></span>
+      <span class="brand-tag">AI Attendance</span>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">MAIN</div>
+    <a href="/" class="nav-link {% if request.endpoint=='dashboard' %}active{% endif %}">
+      <span class="nav-icon"><i class="fas fa-camera-retro"></i></span>
+      <span>Live Recognition</span>
+    </a>
+    <a href="/erp" class="nav-link {% if request.endpoint=='erp' %}active{% endif %}">
+      <span class="nav-icon"><i class="fas fa-users-cog"></i></span>
+      <span>ERP — Students</span>
+    </a>
+    <div class="nav-section-label" style="margin-top:12px">REPORTS</div>
+    <a href="/hod" class="nav-link {% if request.endpoint=='hod' %}active{% endif %}">
+      <span class="nav-icon"><i class="fas fa-chart-bar"></i></span>
+      <span>HOD Analytics</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-bottom">
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+      <i class="fas fa-circle-half-stroke"></i><span>Toggle Theme</span>
+    </button>
+    <div class="sidebar-clock" id="clock">--:--:--</div>
+  </div>
+</aside>
+
+<div class="main-wrap" id="mainWrap">
+  <header class="topbar">
+    <button class="menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="topbar-title">{% block page_title %}{% endblock %}</div>
+    <div class="topbar-right">
+      <div class="status-pill" id="connPill">
+        <span class="status-dot" id="connDot"></span>
+        <span id="connTxt">Connecting…</span>
+      </div>
+      <div class="date-chip"><i class="fas fa-calendar"></i><span id="topDate"></span></div>
+    </div>
+  </header>
+
+  <main class="page-content">{% block content %}{% endblock %}</main>
+
+  <footer class="page-footer">
+    <span><i class="fas fa-graduation-cap"></i> FaceCampusGo — AI Facial Attendance</span>
+    <span>FaceNet · MTCNN · XAI · Period-wise Tracking</span>
+  </footer>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toastBox"></div>
+
+<!-- WHATSAPP MODAL -->
+<div class="modal-backdrop" id="waModal" style="display:none">
+  <div class="modal-box wa-modal">
+    <div class="modal-hd">
+      <div style="display:flex;align-items:center;gap:10px">
+        <i class="fab fa-whatsapp" style="color:#25D366;font-size:1.5rem"></i>
+        <h3>WhatsApp Message</h3>
+      </div>
+      <button class="modal-close" onclick="closeWa()"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="modal-bd">
+      <div class="wa-to" id="waTo"></div>
+      <pre class="wa-preview" id="waPreview"></pre>
+    </div>
+    <div class="modal-ft">
+      <a id="waOpenLink" href="#" target="_blank" class="btn btn-wa btn-lg">
+        <i class="fab fa-whatsapp"></i> Open WhatsApp
+      </a>
+      <button onclick="closeWa()" class="btn btn-ghost">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static',filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

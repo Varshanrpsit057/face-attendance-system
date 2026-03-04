@@ -1,0 +1,605 @@
+{% extends "base.html" %}
+{% block title %}Live Recognition — FaceCampusGo{% endblock %}
+{% block page_title %}<i class="fas fa-camera-retro"></i> Live Face Recognition{% endblock %}
+
+{% block content %}
+
+<!-- SYSTEM STATUS -->
+<div id="sysBanner" class="sys-banner" style="display:none"></div>
+
+<!-- STAT CARDS -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-left">
+      <div class="stat-val" id="sTotal">0</div>
+      <div class="stat-lbl">Total Students</div>
+    </div>
+    <div class="stat-icon" style="--ic:#2E75B6"><i class="fas fa-users"></i></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-left">
+      <div class="stat-val green" id="sPresent">0</div>
+      <div class="stat-lbl">Present Today</div>
+    </div>
+    <div class="stat-icon" style="--ic:#27ae60"><i class="fas fa-user-check"></i></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-left">
+      <div class="stat-val red" id="sAbsent">0</div>
+      <div class="stat-lbl">Absent Today</div>
+    </div>
+    <div class="stat-icon" style="--ic:#e74c3c"><i class="fas fa-user-times"></i></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-left">
+      <div class="stat-val accent" id="sPct">0%</div>
+      <div class="stat-lbl">Attendance Rate</div>
+    </div>
+    <div class="stat-icon" style="--ic:#9b59b6"><i class="fas fa-chart-pie"></i></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-left">
+      <div class="stat-val yellow" id="sPeriod">—</div>
+      <div class="stat-lbl">Current Period</div>
+    </div>
+    <div class="stat-icon" style="--ic:#f39c12"><i class="fas fa-clock"></i></div>
+  </div>
+</div>
+
+<!-- CONTROL BAR -->
+<div class="control-bar">
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <button class="btn btn-primary btn-lg" id="btnStart" onclick="startRec()">
+      <i class="fas fa-play"></i> Start Recognition
+    </button>
+    <button class="btn btn-danger" id="btnStop" onclick="stopRec()" disabled>
+      <i class="fas fa-stop"></i> Stop
+    </button>
+    <button class="btn btn-ghost" onclick="testCam()">
+      <i class="fas fa-camera"></i> Test Camera
+    </button>
+    <button class="btn btn-warn" onclick="markAllAbsent()">
+      <i class="fas fa-flag"></i> Mark Remaining Absent
+    </button>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <div class="mode-chip" id="modeChip">Checking…</div>
+    <div class="rec-indicator">
+      <span class="rec-dot" id="recDot"></span>
+      <span id="recTxt">Stopped</span>
+    </div>
+  </div>
+</div>
+
+<!-- INSTALL HINT -->
+<div id="installBox" class="install-box" style="display:none">
+  <div class="install-title"><i class="fas fa-terminal"></i> Run in CMD to fix:</div>
+  <div id="installCmds"></div>
+</div>
+
+<!-- MAIN GRID: TABLE LEFT, FEED RIGHT -->
+<div class="dash-grid">
+
+  <!-- TODAY'S ATTENDANCE TABLE -->
+  <div class="card">
+    <div class="card-hd">
+      <div class="card-title"><i class="fas fa-list-check"></i> Today's Attendance</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm btn-ghost" onclick="refreshAtt()"><i class="fas fa-sync"></i></button>
+        <button class="btn btn-sm btn-wa" onclick="notifyAbsent()">
+          <i class="fab fa-whatsapp"></i> Notify Absent
+        </button>
+        <button class="btn btn-sm btn-primary" onclick="autoSendAll()">
+          <i class="fas fa-paper-plane"></i> Auto-Send All
+        </button>
+      </div>
+    </div>
+    <div class="card-bd">
+      <div class="filter-row">
+        <input class="field-inp" id="attSrch" placeholder="🔍 Search student…" oninput="filterAtt()">
+        <select class="field-sel" id="attFilter" onchange="filterAtt()">
+          <option value="all">All</option>
+          <option value="P">Present ✅</option>
+          <option value="A">Absent ❌</option>
+          <option value="—">Not Marked</option>
+        </select>
+      </div>
+      <div class="tbl-scroll">
+        <table class="data-tbl">
+          <thead><tr>
+            <th>Student</th><th>Roll</th><th>Periods</th>
+            <th>Status</th><th>Mark</th><th>WA</th>
+          </tr></thead>
+          <tbody id="attBody"><tr><td colspan="6" class="tbl-empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE FEED -->
+  <div class="card">
+    <div class="card-hd">
+      <div class="card-title"><i class="fas fa-rss"></i> Recognition Feed</div>
+      <button class="btn btn-sm btn-ghost" onclick="clearFeed()"><i class="fas fa-trash"></i></button>
+    </div>
+    <div class="card-bd">
+      <div class="live-feed" id="liveFeed">
+        <div class="feed-placeholder">
+          <i class="fas fa-satellite-dish"></i>
+          <p>Recognition events appear here live…</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- FULLSCREEN CAMERA OVERLAY -->
+<div id="camOverlay" class="cam-overlay" style="display:none">
+  <div class="cam-overlay-inner">
+
+    <!-- TOP BAR -->
+    <div class="cam-topbar">
+      <div style="display:flex;align-items:center;gap:14px">
+        <div class="cam-brand"><i class="fas fa-graduation-cap"></i> FaceCampusGo</div>
+        <div class="cam-rec-pill">
+          <span class="rec-dot on"></span> LIVE
+        </div>
+        <div class="cam-period-tag" id="camPeriodTag">—</div>
+        <div class="cam-time" id="camTime"></div>
+      </div>
+      <button class="cam-close-btn" onclick="stopRec()">
+        <i class="fas fa-xmark"></i> Stop &amp; Close
+      </button>
+    </div>
+
+    <div class="cam-body">
+      <!-- VIDEO FEED (left) -->
+      <div class="cam-video-wrap" id="camVideoWrap">
+        <div class="cam-placeholder" id="camPh">
+          <i class="fas fa-camera-retro"></i>
+          <p id="camPhMsg">Opening camera…</p>
+        </div>
+        <img id="camFeed" class="cam-video" style="display:none" alt="Live Feed">
+        <div class="cam-error" id="camErr" style="display:none">
+          <i class="fas fa-triangle-exclamation"></i>
+          <p id="camErrMsg"></p>
+          <button class="btn btn-ghost btn-sm" onclick="testCam()">Test Again</button>
+        </div>
+        <!-- Face count badge -->
+        <div class="cam-face-badge" id="faceBadge" style="display:none">
+          <i class="fas fa-face-smile"></i> <span id="faceCount">0</span>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL: XAI + PRESENT LIST -->
+      <div class="cam-side">
+
+        <!-- XAI EXPLAINABILITY -->
+        <div class="cam-xai-card">
+          <div class="cam-xai-hd"><i class="fas fa-brain"></i> XAI Explainability</div>
+          <div class="cam-xai-body" id="xaiBody">
+            <div class="xai-empty">Waiting for face detection…</div>
+          </div>
+        </div>
+
+        <!-- MARKED PRESENT LIST -->
+        <div class="cam-present-card">
+          <div class="cam-xai-hd">
+            <i class="fas fa-user-check"></i> Marked Present
+            <span class="present-count-badge" id="presentCountBadge">0</span>
+          </div>
+          <div class="cam-present-list" id="camPresentList">
+            <div class="xai-empty">None yet…</div>
+          </div>
+        </div>
+
+      </div><!-- cam-side -->
+    </div><!-- cam-body -->
+  </div><!-- cam-overlay-inner -->
+</div><!-- cam-overlay -->
+
+<!-- AUTO SEND PROGRESS MODAL -->
+<div class="modal-backdrop" id="autoSendModal" style="display:none">
+  <div class="modal-box">
+    <div class="modal-hd">
+      <h3><i class="fab fa-whatsapp" style="color:#25D366"></i> Auto-Sending WhatsApp</h3>
+    </div>
+    <div class="modal-bd">
+      <div class="progress-bar-wrap" id="autoProgress">
+        <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      </div>
+      <div class="auto-send-log" id="autoSendLog"></div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-ghost" onclick="document.getElementById('autoSendModal').style.display='none'">Close</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const socket = io({ transports:['websocket','polling'] });
+let attData = [];
+let presentList = [];
+
+// ── Socket ────────────────────────────────────────────────────────────────
+socket.on('connect',    () => connBadge(true));
+socket.on('disconnect', () => connBadge(false));
+socket.on('connected',  info => updateModeUI(info));
+
+socket.on('camera_status', d => {
+  hideCamErr();
+  if (d.status === 'searching') setCamMsg('🔍 Searching for camera…');
+  else if (d.status === 'running') {
+    setCamMsg(null); // hide placeholder
+    setRecUI(true);
+    toast(`📷 Camera active — ${d.mode==='auto'?'Auto recognition ON':'Manual mode'}`, 'success');
+  }
+});
+
+socket.on('camera_error', d => {
+  setRecUI(false);
+  showCamErr(d.msg);
+  toast('❌ ' + d.msg.split('\n')[0], 'error', 7000);
+});
+
+socket.on('frame', d => {
+  const img = document.getElementById('camFeed');
+  img.src = 'data:image/jpeg;base64,' + d.image;
+  img.style.display = 'block';
+  document.getElementById('camPh').style.display  = 'none';
+  document.getElementById('faceBadge').style.display = 'flex';
+  document.getElementById('faceCount').textContent = d.results ? d.results.length : 0;
+  if (d.results && d.results.length) renderXAI(d.results);
+  if (d.period) updatePeriodDisplay(d.period);
+});
+
+socket.on('student_recognised', d => {
+  addToPresentList(d);
+  addFeedCard(d);
+  refreshAtt();
+  toast(`✅ ${d.name} — ${d.confidence}% confidence (Period ${d.period||'?'})`, 'success');
+});
+
+socket.on('manual_mark', () => refreshAtt());
+
+socket.on('recognition_stopped', () => {
+  setRecUI(false);
+  document.getElementById('camOverlay').style.display = 'none';
+});
+
+socket.on('wa_progress', d => {
+  document.getElementById('autoSendModal').style.display = 'flex';
+  const pct  = d.total > 0 ? Math.round(d.done/d.total*100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  const log  = document.getElementById('autoSendLog');
+  if (d.status === 'complete') {
+    log.innerHTML += `<div class="log-row ok"><i class="fas fa-check"></i> All done! Sent ${d.done}/${d.total}</div>`;
+  } else if (d.name) {
+    const icon = d.status==='sent'?'✅':d.status==='error'?'❌':d.status==='skipped'?'⏭':'📤';
+    log.innerHTML += `<div class="log-row">${icon} ${d.name} ${d.phone||''} — ${d.status}${d.reason?' ('+d.reason+')':''}</div>`;
+    log.scrollTop = log.scrollHeight;
+  }
+});
+
+// ── Status / Mode ────────────────────────────────────────────────────────
+async function checkStatus() {
+  const r = await fetch('/api/status'); const d = await r.json();
+  updateModeUI(d);
+  if (d.current_period) updatePeriodDisplay(d.current_period);
+}
+
+function updateModeUI(info) {
+  const chip   = document.getElementById('modeChip');
+  const banner = document.getElementById('sysBanner');
+  if (!info.cv2) {
+    chip.textContent = '❌ OpenCV missing'; chip.style.setProperty('--chip-c','#e74c3c');
+    banner.style.display='block'; banner.className='sys-banner err';
+    banner.innerHTML='❌ OpenCV not installed. <code>pip install opencv-python</code>';
+    document.getElementById('btnStart').disabled = true;
+  } else if (!info.facenet || !info.xai_loaded) {
+    chip.textContent = '⚠️ Manual Mode'; chip.style.setProperty('--chip-c','#f39c12');
+    banner.style.display='block'; banner.className='sys-banner warn';
+    banner.innerHTML='⚠️ FaceNet not loaded — manual mode. <a href="#" onclick="showInstall([\'pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu\',\'pip install facenet-pytorch\'])">Fix?</a>';
+  } else if (info.dataset_count === 0) {
+    chip.textContent = '⚠️ No Dataset'; chip.style.setProperty('--chip-c','#f39c12');
+    banner.style.display='block'; banner.className='sys-banner warn';
+    banner.innerHTML='⚠️ No students in dataset. Go to <a href="/erp">ERP</a> to add students.';
+  } else {
+    chip.textContent = `✅ Auto — ${info.dataset_count} person(s)`;
+    chip.style.setProperty('--chip-c','#27ae60');
+    banner.style.display='none';
+  }
+}
+
+function updatePeriodDisplay(p) {
+  const periods = {1:"09:00-10:00",2:"10:00-11:00",3:"11:00-12:00",4:"12:00-13:00",
+                   5:"13:00-14:00",6:"14:00-15:00",7:"15:00-16:00",8:"16:00-17:00"};
+  const tag = document.getElementById('camPeriodTag');
+  document.getElementById('sPeriod').textContent = p ? `P${p}` : '—';
+  if (tag) tag.textContent = p ? `Period ${p}  ${periods[p]||''}` : 'Outside Hours';
+}
+
+function showInstall(cmds) {
+  const box = document.getElementById('installBox');
+  document.getElementById('installCmds').innerHTML = cmds.map(c=>`
+    <div class="install-cmd">
+      <code>${c}</code>
+      <button class="btn btn-xs btn-ghost" onclick="navigator.clipboard.writeText('${c}').then(()=>toast('Copied!','success'))">
+        <i class="fas fa-copy"></i></button></div>`).join('');
+  box.style.display='block';
+}
+
+// ── Camera controls ───────────────────────────────────────────────────────
+async function startRec() {
+  document.getElementById('btnStart').disabled=true;
+  document.getElementById('btnStart').innerHTML='<i class="fas fa-spinner fa-spin"></i> Starting…';
+  hideCamErr();
+  // Show fullscreen overlay immediately
+  document.getElementById('camOverlay').style.display='flex';
+  presentList = [];
+  renderPresentList();
+  setCamMsg('🔍 Opening camera…');
+  const r = await fetch('/api/start_recognition',{method:'POST'});
+  const d = await r.json();
+  if (!d.success) {
+    document.getElementById('camOverlay').style.display='none';
+    document.getElementById('btnStart').disabled=false;
+    document.getElementById('btnStart').innerHTML='<i class="fas fa-play"></i> Start Recognition';
+    showCamErr(d.msg);
+    toast('❌ '+(d.msg||'Failed'), 'error', 6000);
+  }
+}
+
+async function stopRec() {
+  await fetch('/api/stop_recognition',{method:'POST'});
+  setRecUI(false);
+  document.getElementById('camOverlay').style.display='none';
+}
+
+async function testCam() {
+  toast('Testing camera…','info');
+  const r = await fetch('/api/camera_test',{method:'POST'});
+  const d = await r.json();
+  toast(d.success ? `✅ Camera ${d.idx} OK — ${d.res}` : '❌ '+d.msg,
+        d.success?'success':'error', 5000);
+}
+
+async function markAllAbsent() {
+  if (!confirm('Mark all unrecognised students as ABSENT for current period?')) return;
+  const r = await fetch('/api/mark_all_absent',{method:'POST'});
+  const d = await r.json();
+  toast(`Marked ${d.marked} students absent`, 'warn');
+  refreshAtt();
+}
+
+function setRecUI(on) {
+  const bs = document.getElementById('btnStart');
+  const bp = document.getElementById('btnStop');
+  bs.disabled=on; bs.innerHTML='<i class="fas fa-play"></i> Start Recognition';
+  bp.disabled=!on;
+  document.getElementById('recDot').className  = 'rec-dot'+(on?' on':'');
+  document.getElementById('recTxt').textContent = on?'Running':'Stopped';
+}
+
+function setCamMsg(msg) {
+  const ph = document.getElementById('camPh');
+  if (!msg) { ph.style.display='none'; return; }
+  ph.style.display='flex';
+  document.getElementById('camPhMsg').textContent = msg;
+  document.getElementById('camFeed').style.display='none';
+}
+
+function showCamErr(msg) {
+  document.getElementById('camErrMsg').textContent=msg;
+  document.getElementById('camErr').style.display='flex';
+  document.getElementById('camFeed').style.display='none';
+  document.getElementById('camPh').style.display='none';
+  document.getElementById('btnStart').disabled=false;
+  document.getElementById('btnStart').innerHTML='<i class="fas fa-play"></i> Start Recognition';
+}
+function hideCamErr() { document.getElementById('camErr').style.display='none'; }
+
+// ── XAI Rendering ────────────────────────────────────────────────────────
+function renderXAI(results) {
+  const el = document.getElementById('xaiBody');
+  if (!results.length) { el.innerHTML='<div class="xai-empty">No faces…</div>'; return; }
+  const TC = {HIGH:'#00e676',MEDIUM:'#ffc107',LOW:'#ff9800',UNKNOWN:'#f44336'};
+  el.innerHTML = results.map(r => {
+    const col = TC[r.tier]||'#888';
+    const regions = r.region_scores||{};
+    const regionHtml = Object.entries(regions).map(([rg,sc])=>{
+      const s=Math.max(0,Math.min(100,sc));
+      const rc=s>=60?'#00e676':s>=30?'#ffc107':'#f44336';
+      return `<div class="region-row">
+        <span class="region-lbl">${rg.split(' ')[0]}</span>
+        <div class="region-track"><div class="region-fill" style="width:${s}%;background:${rc}"></div></div>
+        <span style="color:${rc};font-weight:700;font-size:.8rem;width:38px;text-align:right">${s.toFixed(0)}%</span>
+      </div>`;
+    }).join('');
+    const desc={HIGH:'Very high confidence — strong facial match.',MEDIUM:'Good match — moderate confidence.',
+                LOW:'Low confidence — below threshold.',UNKNOWN:'Unknown — no match found.'}[r.tier]||'';
+    return `<div class="xai-card" style="border-left:3px solid ${col}">
+      <div class="xai-name" style="color:${col}">
+        <i class="fas fa-user-circle"></i> ${r.name}
+        <span class="tier-pill" style="background:${col}20;color:${col};border:1px solid ${col}40">${r.tier}</span>
+        <span style="margin-left:auto;font-weight:800;font-family:var(--mono)">${r.confidence}%</span>
+      </div>
+      <div class="conf-track"><div class="conf-fill" style="width:${r.confidence}%;background:${col}"></div></div>
+      <div class="xai-desc">${desc}</div>
+      ${regionHtml ? `<div class="region-title">Facial Regions (XAI):</div>${regionHtml}` : ''}
+      <div class="xai-algo"><i class="fas fa-microchip"></i> FaceNet InceptionResnetV1 · MTCNN · Cosine ≥80%</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Present List ──────────────────────────────────────────────────────────
+function addToPresentList(d) {
+  if (!presentList.find(p=>p.name===d.name)) {
+    presentList.push(d);
+    renderPresentList();
+  }
+}
+
+function renderPresentList() {
+  const el = document.getElementById('camPresentList');
+  const badge = document.getElementById('presentCountBadge');
+  badge.textContent = presentList.length;
+  if (!presentList.length) {
+    el.innerHTML='<div class="xai-empty">None yet…</div>'; return;
+  }
+  el.innerHTML = presentList.map(d=>`
+    <div class="present-row">
+      <div class="present-avatar">${d.name.charAt(0).toUpperCase()}</div>
+      <div class="present-info">
+        <div class="present-name">${d.name}</div>
+        <div class="present-meta">${d.confidence}% · P${d.period||'?'} · ${d.timestamp||''}</div>
+      </div>
+      <span class="badge badge-p">✅</span>
+    </div>`).join('');
+}
+
+// ── Attendance Table ──────────────────────────────────────────────────────
+async function refreshAtt() {
+  const r = await fetch('/api/today_attendance');
+  attData = await r.json();
+  renderAtt(attData);
+  updateStats(attData);
+}
+
+function renderAtt(rows) {
+  const body = document.getElementById('attBody');
+  if (!rows.length) {
+    body.innerHTML='<tr><td colspan="6" class="tbl-empty">No students. Add in ERP first.</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(r => {
+    const st = r.Status||'—';
+    const bc = st==='P'?'badge-p':st==='A'?'badge-a':'badge-n';
+    const bl = st==='P'?'✅ Present':st==='A'?'❌ Absent':'— Not Marked';
+    const pp = r.PresentPeriods||0;
+    const tm = r.TotalMarked||0;
+    return `<tr>
+      <td><strong>${r.Name}</strong><br><small style="color:var(--muted)">${r.Department||''}</small></td>
+      <td><code>${r.RollNumber||'—'}</code></td>
+      <td><span class="period-mini">${pp}/${tm>0?tm:8} periods</span></td>
+      <td><span class="badge ${bc}">${bl}</span></td>
+      <td>
+        <button class="btn btn-xs btn-success" onclick="manualMark('${r.Name}','P')">P</button>
+        <button class="btn btn-xs btn-danger"  onclick="manualMark('${r.Name}','A')">A</button>
+      </td>
+      <td>
+        <button class="btn btn-xs btn-wa" onclick="singleWA('${r.Name}','${st}')">
+          <i class="fab fa-whatsapp"></i>
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function updateStats(rows) {
+  const total   = rows.length;
+  const present = rows.filter(r=>r.Status==='P').length;
+  const absent  = rows.filter(r=>r.Status==='A').length;
+  const pct     = total ? (present/total*100).toFixed(1) : 0;
+  document.getElementById('sTotal').textContent   = total;
+  document.getElementById('sPresent').textContent = present;
+  document.getElementById('sAbsent').textContent  = absent;
+  document.getElementById('sPct').textContent     = pct+'%';
+}
+
+function filterAtt() {
+  const q  = document.getElementById('attSrch').value.toLowerCase();
+  const st = document.getElementById('attFilter').value;
+  renderAtt(attData.filter(r=>{
+    const mq = !q||r.Name.toLowerCase().includes(q)||(r.RollNumber||'').toLowerCase().includes(q);
+    const ms = st==='all'||r.Status===st||(st==='—'&&!['P','A'].includes(r.Status));
+    return mq&&ms;
+  }));
+}
+
+async function manualMark(name, status) {
+  const r = await fetch('/api/mark_manual',{
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name,status})
+  });
+  const d = await r.json();
+  toast(d.success?`Marked ${name} — ${status==='P'?'Present ✅':'Absent ❌'}`:d.msg,
+        d.success?(status==='P'?'success':'warn'):'error');
+  if(d.success) refreshAtt();
+}
+
+// ── WhatsApp ──────────────────────────────────────────────────────────────
+async function notifyAbsent() {
+  const r = await fetch('/api/whatsapp/absent',{method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  const d = await r.json();
+  const first = d.results?.find(x=>x.link);
+  if (first) openWa(first.phone, first.msg, first.link);
+  else toast('No absent students with phone numbers','info');
+}
+
+async function singleWA(name, status) {
+  const ep = status==='A'?'/api/whatsapp/absent':'/api/whatsapp/present';
+  const r  = await fetch(ep,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d  = await r.json();
+  const ok = d.results?.find(x=>x.name===name&&x.link);
+  if(ok) openWa(ok.phone,ok.msg,ok.link);
+  else toast('No phone for '+name,'error');
+}
+
+async function autoSendAll() {
+  if(!confirm('This will auto-open WhatsApp Web and send messages to ALL absent students one by one. Keep browser visible and do NOT touch mouse/keyboard during sending.\n\nContinue?')) return;
+  document.getElementById('autoSendLog').innerHTML='';
+  document.getElementById('progressFill').style.width='0%';
+  document.getElementById('autoSendModal').style.display='flex';
+  const r = await fetch('/api/whatsapp/auto_send',{
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({mode:'absent'})
+  });
+  const d = await r.json();
+  if(!d.success) {
+    document.getElementById('autoSendModal').style.display='none';
+    toast('❌ '+d.msg,'error');
+  } else {
+    toast(`Auto-sending to ${d.count} students…`,'info',5000);
+  }
+}
+
+// ── Feed ──────────────────────────────────────────────────────────────────
+function addFeedCard(d) {
+  const feed = document.getElementById('liveFeed');
+  const ph   = feed.querySelector('.feed-placeholder'); if(ph) ph.remove();
+  const TC   = {HIGH:'#00e676',MEDIUM:'#ffc107',LOW:'#ff9800',UNKNOWN:'#f44336'};
+  const col  = TC[d.tier]||'#888';
+  const card = document.createElement('div');
+  card.className = 'feed-card';
+  card.innerHTML=`
+    <div class="feed-avatar" style="background:${col}20;color:${col}">${d.name.charAt(0)}</div>
+    <div class="feed-info">
+      <div class="feed-name">${d.name} <span style="color:var(--muted);font-weight:400">P${d.period||'?'}</span></div>
+      <div style="font-size:.78rem;color:${col}">${d.confidence}% — ${d.tier}</div>
+    </div>
+    <span class="badge badge-p">✅</span>`;
+  feed.insertBefore(card, feed.firstChild);
+  if(feed.children.length>30) feed.removeChild(feed.lastChild);
+}
+
+function clearFeed() {
+  document.getElementById('liveFeed').innerHTML='<div class="feed-placeholder"><i class="fas fa-satellite-dish"></i><p>Feed cleared</p></div>';
+}
+
+// ── Clock in overlay ──────────────────────────────────────────────────────
+setInterval(()=>{
+  const el = document.getElementById('camTime');
+  if(el) el.textContent = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+},1000);
+
+// ── Init ──────────────────────────────────────────────────────────────────
+checkStatus();
+refreshAtt();
+setInterval(refreshAtt, 12000);
+</script>
+{% endblock %}

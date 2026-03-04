@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+{% block title %}ERP — FaceCampusGo{% endblock %}
+{% block page_title %}<i class="fas fa-users-cog"></i> ERP — Student Management{% endblock %}
+
+{% block content %}
+<div class="stats-row" style="grid-template-columns:repeat(4,1fr)">
+  <div class="stat-card">
+    <div class="stat-left"><div class="stat-val" id="erpTotal">—</div><div class="stat-lbl">Total Students</div></div>
+    <div class="stat-icon" style="--ic:#2E75B6"><i class="fas fa-user-graduate"></i></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-left"><div class="stat-val green" id="erpPhotos">—</div><div class="stat-lbl">With Photos</div></div>
+    <div class="stat-icon" style="--ic:#27ae60"><i class="fas fa-images"></i></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-left"><div class="stat-val accent" id="erpWA">—</div><div class="stat-lbl">WhatsApp Ready</div></div>
+    <div class="stat-icon" style="--ic:#25D366"><i class="fab fa-whatsapp"></i></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-left"><div class="stat-val yellow" id="erpDS">—</div><div class="stat-lbl">In Dataset</div></div>
+    <div class="stat-icon" style="--ic:#9b59b6"><i class="fas fa-brain"></i></div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:400px 1fr;gap:16px;margin-bottom:16px">
+
+  <!-- ADD STUDENT FORM -->
+  <div class="card">
+    <div class="card-hd"><div class="card-title"><i class="fas fa-user-plus"></i> Register Student</div></div>
+    <div class="card-bd">
+      <div class="photo-zone" id="photoZone" onclick="document.getElementById('photoIn').click()">
+        <div class="ph-placeholder" id="phPh">
+          <i class="fas fa-camera"></i>
+          <p>Upload Face Photos</p>
+          <small>3–10 photos for best accuracy</small>
+        </div>
+        <div class="photo-preview-grid" id="phPrev" style="display:none"></div>
+      </div>
+      <input type="file" id="photoIn" accept="image/*" multiple style="display:none" onchange="prevPhotos(event)">
+      <div id="photoCount" style="font-size:.75rem;color:var(--accent);margin-bottom:12px"></div>
+      <div class="form-grid">
+        <div class="fg fg-full">
+          <label class="field-label"><i class="fas fa-user"></i> Full Name *</label>
+          <input type="text" id="fName" class="field-inp" placeholder="Matches dataset folder name">
+        </div>
+        <div class="fg">
+          <label class="field-label"><i class="fas fa-id-badge"></i> Roll Number</label>
+          <input type="text" id="fRoll" class="field-inp" placeholder="CS2024001">
+        </div>
+        <div class="fg">
+          <label class="field-label"><i class="fas fa-school"></i> Class</label>
+          <input type="text" id="fClass" class="field-inp" placeholder="B.Tech-2">
+        </div>
+        <div class="fg">
+          <label class="field-label"><i class="fas fa-building"></i> Department</label>
+          <input type="text" id="fDept" class="field-inp" placeholder="Computer Science">
+        </div>
+        <div class="fg">
+          <label class="field-label"><i class="fas fa-layer-group"></i> Section</label>
+          <input type="text" id="fSec" class="field-inp" placeholder="A">
+        </div>
+        <div class="fg">
+          <label class="field-label"><i class="fas fa-phone"></i> Student Phone</label>
+          <input type="tel" id="fPhone" class="field-inp" placeholder="9876543210">
+        </div>
+        <div class="fg fg-full">
+          <label class="field-label"><i class="fas fa-phone-volume"></i> Parent Phone (WhatsApp) *</label>
+          <input type="tel" id="fParent" class="field-inp" placeholder="9876543210 (no +91 needed)">
+        </div>
+        <div class="fg">
+          <label class="field-label"><i class="fas fa-calendar"></i> Date of Birth</label>
+          <input type="date" id="fDOB" class="field-inp">
+        </div>
+        <div class="fg">
+          <label class="field-label"><i class="fas fa-user-tie"></i> HOD Phone</label>
+          <input type="tel" id="fHOD" class="field-inp" placeholder="9876543210">
+        </div>
+        <div class="fg fg-full">
+          <label class="field-label"><i class="fas fa-map-marker-alt"></i> Address</label>
+          <textarea id="fAddr" class="field-inp" rows="2" placeholder="Full address…"></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary btn-lg" onclick="addStudent()"><i class="fas fa-user-plus"></i> Register</button>
+        <button class="btn btn-ghost" onclick="clearForm()"><i class="fas fa-times"></i></button>
+        <button class="btn btn-warn" id="btnRetrain" onclick="retrain()"><i class="fas fa-rotate"></i> Retrain</button>
+      </div>
+      <div id="formMsg" class="form-msg" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- STUDENT TABLE -->
+  <div class="card">
+    <div class="card-hd">
+      <div class="card-title"><i class="fas fa-table-list"></i> Registered Students</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input class="field-inp" id="erpSrch" placeholder="🔍 Search…" style="width:160px" oninput="filterERP()">
+        <button class="btn btn-sm btn-ghost" onclick="loadStudents()"><i class="fas fa-sync"></i></button>
+        <a href="/api/download/erp" class="btn btn-sm btn-success"><i class="fas fa-file-excel"></i> Export</a>
+      </div>
+    </div>
+    <div class="card-bd" style="padding:0">
+      <div class="tbl-scroll" style="max-height:580px">
+        <table class="data-tbl">
+          <thead><tr><th>Photo</th><th>Name</th><th>Roll</th><th>Class/Dept</th><th>Phone</th><th>Photos</th><th>Actions</th></tr></thead>
+          <tbody id="erpBody"><tr><td colspan="7" class="tbl-empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- BULK WHATSAPP -->
+<div class="card">
+  <div class="card-hd"><div class="card-title"><i class="fab fa-whatsapp" style="color:var(--wa)"></i> Bulk WhatsApp Notifications</div></div>
+  <div class="card-bd">
+    <div class="wa-links-grid">
+      <div class="wa-card">
+        <div class="wa-card-ico" style="background:rgba(239,68,68,.1);color:#e74c3c"><i class="fas fa-user-times"></i></div>
+        <h4 style="margin-bottom:6px">Notify Absent Parents</h4>
+        <p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">Send alerts to parents of today's absent students</p>
+        <button class="btn btn-danger" onclick="bulkAbsent()"><i class="fab fa-whatsapp"></i> Notify Absent</button>
+      </div>
+      <div class="wa-card">
+        <div class="wa-card-ico" style="background:rgba(34,197,94,.1);color:var(--green)"><i class="fas fa-user-check"></i></div>
+        <h4 style="margin-bottom:6px">Confirm Present</h4>
+        <p style="font-size:.8rem;color:var(--muted);margin-bottom:12px">Send confirmation to parents of present students</p>
+        <button class="btn btn-success" onclick="bulkPresent()"><i class="fab fa-whatsapp"></i> Confirm Present</button>
+      </div>
+      <div class="wa-card">
+        <div class="wa-card-ico" style="background:rgba(59,130,246,.1);color:var(--accent)"><i class="fas fa-paper-plane"></i></div>
+        <h4 style="margin-bottom:6px">Custom Message</h4>
+        <input type="tel" id="cusPhone" class="field-inp" placeholder="9876543210" style="margin-bottom:6px">
+        <textarea id="cusMsg" class="field-inp" rows="2" placeholder="Your message…" style="margin-bottom:8px;resize:none"></textarea>
+        <button class="btn btn-primary" onclick="cusWA()"><i class="fab fa-whatsapp"></i> Send</button>
+      </div>
+    </div>
+    <div id="waResults" style="display:none;margin-top:16px">
+      <div style="font-weight:600;margin-bottom:8px;font-size:.85rem"><i class="fas fa-list"></i> Generated Links</div>
+      <div class="wa-results" id="waResultsList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-backdrop" id="editModal" style="display:none">
+  <div class="modal-box" style="max-width:620px">
+    <div class="modal-hd">
+      <h3><i class="fas fa-user-edit"></i> Edit Student</h3>
+      <button class="modal-close" onclick="closeEdit()"><i class="fas fa-xmark"></i></button>
+    </div>
+    <div class="modal-bd">
+      <div class="form-grid">
+        <div class="fg"><label class="field-label">Name (read-only)</label><input id="eName" class="field-inp" readonly style="opacity:.5"></div>
+        <div class="fg"><label class="field-label">Roll Number</label><input id="eRoll" class="field-inp"></div>
+        <div class="fg"><label class="field-label">Class</label><input id="eClass" class="field-inp"></div>
+        <div class="fg"><label class="field-label">Section</label><input id="eSec" class="field-inp"></div>
+        <div class="fg"><label class="field-label">Department</label><input id="eDept" class="field-inp"></div>
+        <div class="fg"><label class="field-label">Student Phone</label><input id="ePhone" class="field-inp"></div>
+        <div class="fg"><label class="field-label">Parent Phone</label><input id="eParent" class="field-inp"></div>
+        <div class="fg"><label class="field-label">HOD Phone</label><input id="eHOD" class="field-inp"></div>
+        <div class="fg fg-full"><label class="field-label">Address</label><textarea id="eAddr" class="field-inp" rows="2"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-primary" onclick="saveEdit()"><i class="fas fa-save"></i> Save</button>
+      <button class="btn btn-ghost" onclick="closeEdit()">Cancel</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let erpData=[]; let selectedPhotos=[];
+
+async function loadStudents(){
+  const r=await fetch('/api/students'); erpData=await r.json();
+  renderERP(erpData); updateErpStats(erpData);
+  const s=await fetch('/api/status'); const sd=await s.json();
+  document.getElementById('erpDS').textContent=sd.dataset_count||0;
+}
+
+function renderERP(data){
+  const body=document.getElementById('erpBody');
+  if(!data.length){body.innerHTML='<tr><td colspan="7" class="tbl-empty">No students registered yet.</td></tr>';return;}
+  body.innerHTML=data.map(s=>`<tr>
+    <td>
+      <img src="/api/students/${encodeURIComponent(s.Name)}/photo" class="s-thumb"
+           onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" alt="">
+      <div class="no-photo-icon" style="display:none"><i class="fas fa-user-circle"></i></div>
+    </td>
+    <td><strong>${s.Name}</strong></td>
+    <td><code>${s.RollNumber||'—'}</code></td>
+    <td>${s.Class||''} ${s.Section||''}<br><small style="color:var(--muted)">${s.Department||''}</small></td>
+    <td style="font-family:var(--mono);font-size:.78rem">${s.ParentPhone||s.PhoneNumber||'<span style="color:var(--faint)">—</span>'}</td>
+    <td>${s.PhotoPath?'✅':'❌'}</td>
+    <td style="display:flex;gap:4px">
+      <button class="btn btn-xs btn-ghost" onclick="editStudent('${s.Name}')"><i class="fas fa-edit"></i></button>
+      <button class="btn btn-xs btn-wa"    onclick="quickWA('${s.Name}')"><i class="fab fa-whatsapp"></i></button>
+      <button class="btn btn-xs btn-danger" onclick="delStudent('${s.Name}')"><i class="fas fa-trash"></i></button>
+    </td>
+  </tr>`).join('');
+}
+
+function updateErpStats(data){
+  document.getElementById('erpTotal').textContent  = data.length;
+  document.getElementById('erpPhotos').textContent = data.filter(s=>s.PhotoPath).length;
+  document.getElementById('erpWA').textContent     = data.filter(s=>s.ParentPhone||s.PhoneNumber).length;
+}
+
+function filterERP(){
+  const q=document.getElementById('erpSrch').value.toLowerCase();
+  renderERP(erpData.filter(s=>s.Name.toLowerCase().includes(q)||(s.RollNumber||'').toLowerCase().includes(q)||(s.Department||'').toLowerCase().includes(q)));
+}
+
+function prevPhotos(e){
+  selectedPhotos=Array.from(e.target.files); if(!selectedPhotos.length) return;
+  document.getElementById('phPh').style.display='none';
+  const pv=document.getElementById('phPrev'); pv.style.display='grid';
+  pv.innerHTML=selectedPhotos.slice(0,5).map(f=>`<img src="${URL.createObjectURL(f)}" class="ph-prev" alt="">`).join('');
+  document.getElementById('photoCount').textContent=`${selectedPhotos.length} photo(s) selected`;
+}
+
+async function addStudent(){
+  const name=document.getElementById('fName').value.trim();
+  if(!name){toast('Name is required','error');return;}
+  const form=new FormData();
+  form.append('Name',name);
+  form.append('RollNumber',document.getElementById('fRoll').value);
+  form.append('Class',document.getElementById('fClass').value);
+  form.append('Section',document.getElementById('fSec').value);
+  form.append('Department',document.getElementById('fDept').value);
+  form.append('PhoneNumber',document.getElementById('fPhone').value);
+  form.append('ParentPhone',document.getElementById('fParent').value);
+  form.append('DateOfBirth',document.getElementById('fDOB').value);
+  form.append('HODPhone',document.getElementById('fHOD').value);
+  form.append('Address',document.getElementById('fAddr').value);
+  selectedPhotos.forEach(f=>form.append('photos',f));
+  const msg=document.getElementById('formMsg');
+  msg.style.display='block'; msg.className='form-msg info';
+  msg.innerHTML='<i class="fas fa-spinner fa-spin"></i> Registering…';
+  const r=await fetch('/api/students',{method:'POST',body:form});
+  const d=await r.json();
+  msg.className=`form-msg ${d.success?'success':'error'}`;
+  msg.textContent=(d.success?'✅ ':'❌ ')+d.message;
+  if(d.success){toast(d.message,'success');clearForm();loadStudents();}
+  else toast(d.message,'error');
+}
+
+function clearForm(){
+  ['fName','fRoll','fClass','fSec','fDept','fPhone','fParent','fHOD','fAddr','fDOB'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.value='';});
+  document.getElementById('photoIn').value='';
+  document.getElementById('phPh').style.display='flex';
+  document.getElementById('phPrev').style.display='none';
+  document.getElementById('photoCount').textContent='';
+  document.getElementById('formMsg').style.display='none';
+  selectedPhotos=[];
+}
+
+async function retrain(){
+  const btn=document.getElementById('btnRetrain');
+  btn.innerHTML='<i class="fas fa-spinner fa-spin"></i>'; btn.disabled=true;
+  const r=await fetch('/api/retrain',{method:'POST'});
+  const d=await r.json();
+  btn.innerHTML='<i class="fas fa-rotate"></i> Retrain'; btn.disabled=false;
+  toast(d.success?'✅ '+d.msg:'❌ '+d.msg, d.success?'success':'error');
+}
+
+function editStudent(name){
+  const s=erpData.find(x=>x.Name===name); if(!s) return;
+  document.getElementById('eName').value   =s.Name||'';
+  document.getElementById('eRoll').value   =s.RollNumber||'';
+  document.getElementById('eClass').value  =s.Class||'';
+  document.getElementById('eSec').value    =s.Section||'';
+  document.getElementById('eDept').value   =s.Department||'';
+  document.getElementById('ePhone').value  =s.PhoneNumber||'';
+  document.getElementById('eParent').value =s.ParentPhone||'';
+  document.getElementById('eHOD').value    =s.HODPhone||'';
+  document.getElementById('eAddr').value   =s.Address||'';
+  document.getElementById('editModal').style.display='flex';
+}
+
+async function saveEdit(){
+  const name=document.getElementById('eName').value;
+  const r=await fetch(`/api/students/${encodeURIComponent(name)}`,{
+    method:'PUT',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({RollNumber:document.getElementById('eRoll').value,
+      Class:document.getElementById('eClass').value,Section:document.getElementById('eSec').value,
+      Department:document.getElementById('eDept').value,PhoneNumber:document.getElementById('ePhone').value,
+      ParentPhone:document.getElementById('eParent').value,HODPhone:document.getElementById('eHOD').value,
+      Address:document.getElementById('eAddr').value})
+  });
+  const d=await r.json();
+  toast(d.success?'✅ Saved':'❌ '+d.message,d.success?'success':'error');
+  if(d.success){closeEdit();loadStudents();}
+}
+function closeEdit(){document.getElementById('editModal').style.display='none';}
+
+async function delStudent(name){
+  if(!confirm(`Delete ${name}?`)) return;
+  const r=await fetch(`/api/students/${encodeURIComponent(name)}`,{method:'DELETE'});
+  const d=await r.json();
+  toast(d.success?'✅ Deleted':'❌ '+d.message,d.success?'success':'error');
+  if(d.success) loadStudents();
+}
+
+function quickWA(name){
+  const s=erpData.find(x=>x.Name===name);
+  const phone=(s?.ParentPhone||s?.PhoneNumber||'').replace(/\D/g,'');
+  if(!phone){toast('No phone for '+name,'error');return;}
+  const msg=`Hello, this is regarding student ${name}.`;
+  window.open(`https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`,'_blank');
+}
+
+async function bulkAbsent(){
+  const r=await fetch('/api/whatsapp/absent',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d=await r.json(); showWAResults(d.results);
+}
+async function bulkPresent(){
+  const r=await fetch('/api/whatsapp/present',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const d=await r.json(); showWAResults(d.results);
+}
+async function cusWA(){
+  const phone=document.getElementById('cusPhone').value;
+  const msg=document.getElementById('cusMsg').value;
+  if(!phone||!msg){toast('Phone and message required','error');return;}
+  const r=await fetch('/api/whatsapp/custom',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,message:msg})});
+  const d=await r.json();
+  if(d.link) openWa(phone,msg,d.link);
+}
+
+function showWAResults(results){
+  const cont=document.getElementById('waResults');
+  const list=document.getElementById('waResultsList');
+  cont.style.display='block';
+  list.innerHTML=(results||[]).map(r=>{
+    if(!r.link) return `<div class="wa-result-row" style="color:var(--faint)"><span>${r.name} — No phone</span></div>`;
+    return `<div class="wa-result-row">
+      <span><strong>${r.name}</strong> — ${r.phone}</span>
+      <a href="${r.link}" target="_blank" class="btn btn-xs btn-wa"><i class="fab fa-whatsapp"></i> Open</a>
+    </div>`;
+  }).join('');
+}
+
+loadStudents();
+</script>
+{% endblock %}

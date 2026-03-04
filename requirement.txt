@@ -1,0 +1,12 @@
+torch==2.2.2
+torchvision==0.17.2
+facenet-pytorch
+opencv-contrib-python==4.8.1.78
+numpy==1.24.3
+pandas==2.1.3
+scikit-learn==1.3.2
+matplotlib
+seaborn
+openpyxl
+shap
+pytorch-grad-cam
